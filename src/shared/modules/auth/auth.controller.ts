@@ -25,7 +25,11 @@ export class AuthController extends Controller {
   }
 
   private async login(request: Request<Record<string, string>, unknown, LoginUserDto>, response: Response): Promise<void> {
-    const dto = plainToInstance(LoginUserDto, request.body);
+    const dto = plainToInstance(LoginUserDto, request.body ?? {});
+    if (typeof dto.email !== 'string' || typeof dto.password !== 'string'
+      || !dto.email.trim() || !dto.password) {
+      throw new HttpError(StatusCodes.BAD_REQUEST, 'Email and password are required');
+    }
     const user = await this.users.verifyCredentials(dto.email, dto.password);
     if (!user) {
       throw new HttpError(StatusCodes.UNAUTHORIZED, 'Invalid email or password');

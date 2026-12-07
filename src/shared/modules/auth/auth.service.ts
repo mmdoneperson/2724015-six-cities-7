@@ -10,7 +10,7 @@ export class AuthService {
   constructor(@inject(Component.Config) private readonly config: Config) {}
 
   private sign(value: string): string {
-    return createHmac('sha256', this.config.get('SALT')).update(value).digest('base64url');
+    return createHmac('sha256', this.config.get('JWT_SECRET')).update(value).digest('base64url');
   }
 
   public createToken(userId: string): string {
@@ -34,7 +34,7 @@ export class AuthService {
       }
       const metadata = JSON.parse(Buffer.from(header, 'base64url').toString()) as { alg: string; typ: string };
       const data = JSON.parse(Buffer.from(payload, 'base64url').toString()) as { sub: string; exp: number };
-      if (metadata.alg !== 'HS256' || metadata.typ !== 'JWT' || !/^[a-f\d]{24}$/i.test(data.sub)
+      if (metadata.alg !== 'HS256' || metadata.typ !== 'JWT' || typeof data.sub !== 'string' || !/^[a-f\d]{24}$/i.test(data.sub)
         || !Number.isFinite(data.exp) || data.exp <= Date.now() / 1000) {
         throw new Error('Invalid claims');
       }

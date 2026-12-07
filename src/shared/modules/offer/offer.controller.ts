@@ -8,6 +8,8 @@ import { HttpError } from '../../libs/rest/http-error.js';
 import { HttpMethod } from '../../libs/rest/route.interface.js';
 import { toResponse, toResponseList } from '../../libs/rest/response.js';
 import { getUserId, requireAuth } from '../auth/auth.middleware.js';
+import { CommentService } from '../comment/comment.service.js';
+import { CommentRdo } from '../comment/rdo/comment.rdo.js';
 import { CreateOfferDto } from './create-offer.dto.js';
 import { UpdateOfferDto } from './update-offer.dto.js';
 import { City } from './offer.entity.js';
@@ -16,17 +18,38 @@ import { OfferRdo, OfferSummaryRdo } from './rdo/offer.rdo.js';
 
 @injectable()
 export class OfferController extends Controller {
-  constructor(@inject(Component.OfferService) private readonly offers: OfferService) {
+  constructor(
+    @inject(Component.OfferService) private readonly offers: OfferService,
+    @inject(Component.CommentService) private readonly comments: CommentService,
+  ) {
     super();
     this.addRoute({ path: '/', method: HttpMethod.Get, handler: this.index });
     this.addRoute({ path: '/premium', method: HttpMethod.Get, handler: this.premium });
     this.addRoute({ path: '/favorites', method: HttpMethod.Get, handler: this.favorites, middleware: [requireAuth] });
     this.addRoute({ path: '/', method: HttpMethod.Post, handler: this.create, middleware: [requireAuth] });
+    this.addRoute({ path: '/:id/comments', method: HttpMethod.Get, handler: this.listComments });
+    this.addRoute({ path: '/:id/comments', method: HttpMethod.Post, handler: this.createComment, middleware: [requireAuth] });
     this.addRoute({ path: '/:id', method: HttpMethod.Get, handler: this.show });
     this.addRoute({ path: '/:id', method: HttpMethod.Patch, handler: this.update, middleware: [requireAuth] });
     this.addRoute({ path: '/:id', method: HttpMethod.Delete, handler: this.delete, middleware: [requireAuth] });
     this.addRoute({ path: '/:id/favorite', method: HttpMethod.Post, handler: this.addFavorite, middleware: [requireAuth] });
     this.addRoute({ path: '/:id/favorite', method: HttpMethod.Delete, handler: this.removeFavorite, middleware: [requireAuth] });
+  }
+
+  private async listComments(request: Request, response: Response): Promise<void> {
+    this.ok(response, toResponseList(CommentRdo, await this.comments.findByOfferId(request.params.id)));
+  }
+
+  private async createComment(request: Request, response: Response): Promise<void> {
+    const { text, rating } = request.body ?? {};
+    if (typeof text !== 'string' || text.length < 5 || text.length > 1024
+      || typeof rating !== 'number' || !Number.isFinite(rating) || rating < 1 || rating > 5) {
+      throw new HttpError(StatusCodes.BAD_REQUEST, 'Comment must contain text (5–1024 characters) and rating (1–5)');
+    }
+    const comment = await this.comments.create({
+      text, rating, offer: request.params.id, author: getUserId(response),
+    });
+    this.created(response, toResponse(CommentRdo, comment));
   }
 
   private async index(request: Request, response: Response): Promise<void> {

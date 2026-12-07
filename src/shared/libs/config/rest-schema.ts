@@ -22,6 +22,16 @@ export const restSchema: Schema<RestSchema> = {
     default: null,
     env: 'DB_HOST',
   },
+  JWT_SECRET: {
+    format: (value: string) => {
+      if (typeof value !== 'string' || value.length < 32) {
+        throw new Error('JWT_SECRET должен содержать не менее 32 символов');
+      }
+    },
+    default: null,
+    env: 'JWT_SECRET',
+    sensitive: true,
+  },
   SALT: {
     format: (value: string) => {
       if (typeof value !== 'string' || value.trim().length === 0) {

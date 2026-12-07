@@ -22,7 +22,7 @@ class FailingController extends Controller {
 test('Express handles resource routes and synchronous/asynchronous failures', { skip: !process.env.TEST_DB_URI }, async () => {
   const uri = new URL(process.env.TEST_DB_URI);
   uri.pathname = `/six_cities_http_test_${randomUUID()}`;
-  const config = { PORT: 0, DB_URI: uri.toString(), SALT: 'integration-test-secret' };
+  const config = { PORT: 0, DB_URI: uri.toString(), SALT: 'integration-test-secret', JWT_SECRET: 'integration-test-jwt-secret-at-least-32' };
   const logs = [];
   const container = createRestContainer();
   container.rebind(Component.Config).toConstantValue({ get: (key) => config[key] });
@@ -102,7 +102,19 @@ test('Express handles resource routes and synchronous/asynchronous failures', { 
     assert.equal((await request(`/offers/${id}/favorite`, 'POST', undefined, guestToken)).body.isFavorite, true);
     assert.equal((await request('/offers/favorites', 'GET', undefined, guestToken)).body.length, 1);
     assert.equal((await request('/offers/favorites', 'GET', undefined, token)).body.length, 0);
-    assert.equal((await request(`/offers/${id}/favorite`, 'DELETE', undefined, guestToken)).body.isFavorite, false);
+    assert.equal((await request('/offers')).body[0].isFavorite, false);
+    assert.equal((await request('/offers', 'GET', undefined, guestToken)).body[0].isFavorite, true);
+    assert.equal((await request('/offers', 'GET', undefined, token)).body[0].isFavorite, false);
+    assert.equal((await request('/offers/premium?city=Paris', 'GET', undefined, guestToken)).body[0].isFavorite, true);
+    assert.equal((await request(`/offers/${id}/comments`, 'POST', { text: 'Great apartment', rating: 5 })).status, 401);
+    const comment = await request(`/offers/${id}/comments`, 'POST', {
+      text: 'Great apartment', rating: 5, author: owner.body.id,
+    }, guestToken);
+    assert.equal(comment.status, 201);
+    assert.equal(comment.body.author.id, guest.body.id);
+    assert.equal(comment.body.author.passwordHash, undefined);
+    assert.equal((await request(`/offers/${id}/comments`)).body.length, 1);
+    assert.equal((await request(`/offers/${id}/favorite`, 'DELETE' , undefined, guestToken)).body.isFavorite, false);
     assert.equal((await request(`/offers/${id}`, 'DELETE', undefined, guestToken)).status, 403);
     const removed = await request(`/offers/${id}`, 'DELETE', undefined, token);
     assert.equal(removed.status, 204);
